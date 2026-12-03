@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AtRiskGroup, AtRiskSort, exportSchoolData, getSchoolSection } from '../api';
-import { levelLabel, scopeText } from './SchoolAnalytics';
+import { clock, levelLabel, scopeText } from './SchoolAnalytics';
 import { ExportButton } from '../dashboard';
 import { MeterRow } from '../charts';
-import { errorMessage, isSchoolAdminA, SchoolSectionId, useSession, useToast } from '../context';
+import { errorMessage, isSchoolAdminA, SchoolSectionId, useNavigation, useSession, useToast } from '../context';
 import { Icon, IconName } from '../icons';
 import { makeStyles, useColors } from '../theme';
 import { Button, EmptyState, Field, FilterChips, formatCount, formatDate, fromNow, Loading, PageHeader, Pill, ScrollPage } from '../ui';
@@ -28,6 +28,7 @@ const when = (iso?: string | null) => (iso ? formatDate(iso, true) : 'Time not s
 function Row({ section, item }: { section: SchoolSectionId; item: Record<string, any> }) {
   const colors = useColors();
   const styles = useStyles();
+  const { push } = useNavigation();
   switch (section) {
     case 'courses':
       return (
@@ -71,8 +72,9 @@ function Row({ section, item }: { section: SchoolSectionId; item: Record<string,
       );
     case 'lectures': {
       const ongoing = item.status === 'ongoing';
+      const rate = item.enrolled > 0 ? Math.round((item.checkIns / item.enrolled) * 100) : null;
       return (
-        <View style={styles.row}>
+        <Pressable accessibilityRole="button" onPress={() => push({ name: 'courseDetail', courseId: item.courseId })} style={styles.row}>
           <View style={[styles.icon, { backgroundColor: colors.info + '1A' }]}>
             <Icon name={item.lectureType === 'Physical' ? 'meeting-room' : 'videocam'} size={18} color={colors.info} />
           </View>
@@ -81,19 +83,24 @@ function Row({ section, item }: { section: SchoolSectionId; item: Record<string,
               {item.courseCode ? `${item.courseCode} · ` : ''}
               {item.topicName}
             </Text>
+            {item.courseTitle ? <Text style={styles.meta}>{item.courseTitle}</Text> : null}
             <Text style={styles.meta}>
-              {item.host} · {item.department} · {item.lectureType}
+              {item.host} · {item.department}
+              {item.level ? ` · ${levelLabel(String(item.level).match(/\d+/)?.[0] ?? String(item.level))}` : ''} · {item.lectureType}
               {item.location ? ` · ${item.location}` : ''}
             </Text>
-            <Text style={styles.meta}>{when(item.startsAt)}</Text>
+            <Text style={styles.meta}>
+              {when(item.startsAt)}
+              {item.endsAt ? ` – ${clock(item.endsAt)}` : ''}
+            </Text>
           </View>
           <View style={styles.stat}>
             <Pill label={String(item.status).toUpperCase()} color={ongoing ? colors.success : item.status === 'completed' ? colors.info : colors.textMuted} />
             <Text style={styles.meta}>
-              {item.checkIns}/{item.enrolled} checked in
+              {item.checkIns}/{item.enrolled} checked in{rate === null ? '' : ` (${rate}%)`}
             </Text>
           </View>
-        </View>
+        </Pressable>
       );
     }
     case 'at-risk':
@@ -188,6 +195,8 @@ export function SchoolSection({
   // Institution reps looking across departments start grouped by department; everyone else by level.
   const [sort, setSort] = useState<AtRiskSort>(canFilter && !initialDepartment ? 'department' : 'level');
   const [filter, setFilter] = useState(initialFilter ?? 'all');
+  const isOngoing = section === 'lectures' && filter === 'ongoing';
+  const title = isOngoing ? 'Ongoing classes' : meta.title;
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -239,7 +248,7 @@ export function SchoolSection({
   return (
     <View style={styles.flex}>
       <PageHeader
-        title={meta.title}
+        title={title}
         subtitle={`${scopeLabel}${result?.session?.label ? ` · ${result.session.label} session` : ''}${result ? ` · ${formatCount(result.total)} total` : ''}`}
         right={
           <ExportButton
@@ -308,7 +317,7 @@ export function SchoolSection({
         {!result ? (
           <Loading />
         ) : items.length === 0 ? (
-          <EmptyState icon={meta.icon} title="Nothing here" subtitle={search ? `No results for "${search}".` : meta.empty} />
+          <EmptyState icon={meta.icon} title="Nothing here" subtitle={search ? `No results for "${search}".` : isOngoing ? 'No classes are in progress right now.' : meta.empty} />
         ) : (
           <View style={[styles.list, loading && styles.dim]}>
             {items.map((item, index) => {

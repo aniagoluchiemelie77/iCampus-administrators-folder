@@ -42,7 +42,7 @@ const weekLabel = (week: string) => {
   const [, month, day] = String(week).split('-').map(Number);
   return month && day ? `${day} ${MONTHS[month - 1]}` : week;
 };
-const clock = (iso?: string | null) =>
+export const clock = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
 
 function Tiles({ items }: { items: Array<{ label: string; value: string; tone?: string; icon?: IconName }> }) {
@@ -526,7 +526,7 @@ export function SchoolAnalyticsView({
         </View>
         {isCurrent ? (
           <View style={styles.gridNarrow}>
-            <LiveSection live={live} onViewAll={viewAll('lectures', live.ongoingCount > 0 ? 'ongoing' : 'today')} />
+            <LiveSection live={live} onViewAll={viewAll('lectures', 'ongoing')} />
           </View>
         ) : null}
       </View>
