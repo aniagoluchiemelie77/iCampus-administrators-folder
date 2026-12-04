@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AtRiskGroup, AtRiskSort, exportSchoolData, getSchoolSection } from '../api';
-import { clock, levelLabel, scopeText } from './SchoolAnalytics';
+import { clock, levelLabel, scopeText, useOngoingChanges } from './SchoolAnalytics';
 import { ExportButton } from '../dashboard';
 import { MeterRow } from '../charts';
 import { errorMessage, isSchoolAdminA, SchoolSectionId, useNavigation, useSession, useToast } from '../context';
@@ -228,6 +228,8 @@ export function SchoolSection({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useOngoingChanges(isOngoing, canFilter ? department : null, level, () => void load());
 
   // Debounced search; a new search starts from page 1.
   useEffect(() => {

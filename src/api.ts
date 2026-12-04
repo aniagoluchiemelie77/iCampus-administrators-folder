@@ -286,6 +286,14 @@ export const getSchoolSection = (
   );
 };
 
+/** Ids of the classes in progress; cheap enough to poll. */
+export const getSchoolOngoing = (department?: string | null, level?: string | null) => {
+  const params = new URLSearchParams();
+  if (department) params.set('department', department);
+  if (level) params.set('level', level);
+  return request<{ ids: string[] }>(`admins/school/ongoing?${params}`);
+};
+
 export const getSchoolReps = () => request<SchoolRepsResult>('admins/school/reps');
 
 // ---------------------------------------------------------------------------

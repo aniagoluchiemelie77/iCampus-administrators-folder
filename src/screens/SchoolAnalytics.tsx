@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
-import { AtRiskGroup, CalendarStatus, exportSchoolData, getAdminMetrics } from '../api';
+import { AtRiskGroup, CalendarStatus, exportSchoolData, getAdminMetrics, getSchoolOngoing } from '../api';
 import { AreaChart, BarChart, Delta, DonutChart, Heatmap, Legend, MeterRow, RingGauge, Sparkline, StackedBarChart } from '../charts';
 import { ExportButton, ExportOption } from '../dashboard';
 import { errorMessage, isSchoolAdmin, isSchoolAdminA, SchoolSectionId, useNavigation, useSession, useToast } from '../context';
@@ -903,6 +903,37 @@ export function SchoolAnalyticsView({
   );
 }
 
+const ONGOING_POLL_MS = 60_000;
+
+/** Checks every minute, and calls `onChange` when a class has started or ended. */
+export function useOngoingChanges(enabled: boolean, department: string | null, level: string | null, onChange: () => void) {
+  const latest = React.useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  }, [onChange]);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    let seen: string | null = null;
+    const check = async () => {
+      try {
+        const key = (await getSchoolOngoing(department, level)).ids.join();
+        if (!active) return;
+        if (seen !== null && seen !== key) latest.current();
+        seen = key;
+      } catch {
+        // Offline or a server hiccup: try again next minute.
+      }
+    };
+    void check();
+    const timer = setInterval(check, ONGOING_POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [department, enabled, level]);
+}
+
 /** The school admin's Overview tab: loads the dashboard and keeps the department filter. */
 export function SchoolOverview({ header }: { header?: React.ReactNode }) {
   const { admin } = useSession();
@@ -937,6 +968,8 @@ export function SchoolOverview({ header }: { header?: React.ReactNode }) {
   useEffect(() => {
     void load(department, session, level);
   }, [department, level, load, session]);
+
+  useOngoingChanges(!!metrics && metrics.session?.isCurrent !== false, canFilter ? department : null, level, () => void load(department, session, level));
 
   // Each department has its own levels, so a new department starts at "All levels".
   const changeDepartment = (next: string | null) => {
